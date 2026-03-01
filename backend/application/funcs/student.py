@@ -1,4 +1,5 @@
 from ..models import *
+from .application import application_status
 
 def all_students():
     data = []
@@ -39,7 +40,7 @@ def new_student(id, email, password, name, degree, resume, cgpa, gender):
     db.session.commit()
     return id
 
-def edit_student(id, email=None, password = None, name=None, degree = None, resume = None, cgpa = None, gender = None, status = None):
+def edit_student(id, email=None, password = None, name=None, degree = None, resume = None, cgpa = None, gender = None):
     student = Student.query.get(id)
     if not student:
         raise Exception("Company Not Found")
@@ -52,7 +53,6 @@ def edit_student(id, email=None, password = None, name=None, degree = None, resu
         "resume" : resume,
         "cgpa" : cgpa,
         "gender" : gender,
-        'status' : status
     }
     
     for prop in data.keys():
@@ -67,3 +67,38 @@ def edit_student(id, email=None, password = None, name=None, degree = None, resu
     except Exception as e:
         db.session.rollback()
         raise Exception("e")
+    
+
+def flag_student(id, flag = False):
+    student = Student.query.get(id)
+    try :
+        student.status = flag
+        if flag :
+            for drive in student.drives:
+                application_status(drive.id, id, 'cascade_flagged')
+        
+        db.session.commit()
+    
+    except Exception as e:
+        db.session.rollback()
+        raise Exception(e)
+
+    
+def student_applications(id):
+    student = Student.query.get(id)
+    if not student :
+        return None
+    
+    data = []
+    for drive in student.drives:
+        appl = Application.query.get((drive.id, id))
+        data.append({
+            'id' : appl.id,
+            'updated' : appl.updated,
+            'status' : appl.status,
+            'drive_id' : drive.id,
+            'title' : drive.title,
+            'desc' : drive.desc,
+            'ctc' : drive.ctc
+        })
+    return data

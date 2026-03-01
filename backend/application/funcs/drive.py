@@ -1,0 +1,75 @@
+drfrom ..models import *
+from .application import *
+
+def all_drives():
+    data = []
+    for drive in Drive.query.all():
+        data.append({
+            'id' : drive.id,
+            'company_id' : drive.company_id,
+            'title' : drive.title,
+            'deadline' : drive.deadline,
+            'ctc' : drive.ctc,
+            'status' : drive.status            
+        })
+    return data
+
+def active_drives():
+    data = []
+    drives = Drive.query.filter_by(status = "approved").all()
+    if len(drives) == 0:
+        return None
+    for drive in drives:
+        data.append({
+            'id' : drive.id,
+            'company_name' : drive.company.name,
+            'title' : drive.title,
+            'preference' : drive.preference,
+            'min_cgpa' : drive.min_cgpa,
+            'deadline' : drive.deadline,
+        })
+    return data
+
+def get_drive(id):
+    drive = Drive.query.get(id)
+    return {
+        'id' : drive.id,
+        'title' : drive.title,
+        'desc' : drive.desc,
+        'preference' : drive.preference,
+        'min_cgpa' : drive.min_cgpa,
+        'deadline' : drive.deadline,
+        'ctc' : drive.ctc,
+        'company_id' : drive.company.id,
+        'company_name' : drive.company.name,
+        'company_website' : drive.company.website,
+        'company_poc' : drive.company.poc,
+    }
+
+def drive_applicants(id):
+    drive = Drive.query.get(id)
+    data = []
+    for appl in drive.applicants:
+        data.append({
+            'student_id' : appl.id,
+            'degree' : appl.degree,
+            'cgpa' : appl.cgpa
+        })
+    return data
+
+def drive_status(id, status = "approved"):
+    drive = Drive.query.get(id)
+    try :
+        if drive.status not in ["expired", 'cascade_flagged', 'rejected']:
+            drive.status = status
+            if status == "expired":
+                for appl in drive.applicants:
+                    application_status(id, appl.id, 'rejected')
+            if status == "cascade_flagged":
+                for appl in drive.applicants:
+                    application_status(id, appl.id, 'cascade_flagged')
+
+            db.session.commit()
+    except Exception as e :
+        db.session.rollback()
+        raise Exception(e)

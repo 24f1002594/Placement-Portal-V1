@@ -1,4 +1,5 @@
 from ..models import *
+from .drive import drive_status
 
 def all_companies():
     data = []
@@ -36,7 +37,7 @@ def new_company(id, email, password, name, website, poc):
     db.session.commit()
     return id
 
-def edit_company(id, email=None, password = None, name=None, website=None, poc=None, status = None):
+def edit_company(id, email=None, password = None, name=None, website=None, poc=None):
     comp = Company.query.get(id)
     if not comp:
         raise Exception("Company Not Found")
@@ -46,8 +47,7 @@ def edit_company(id, email=None, password = None, name=None, website=None, poc=N
         'password' : password, 
         'name' : name, 
         'website' : website, 
-        'poc' : poc, 
-        'status' : status
+        'poc' : poc
     }
     
     for prop in data.keys():
@@ -62,3 +62,33 @@ def edit_company(id, email=None, password = None, name=None, website=None, poc=N
     except Exception as e:
         db.session.rollback()
         raise Exception("e")
+    
+
+def company_status(id, status = 'approved'):
+    comp = Company.query.get(id)
+    try : 
+        comp.status = status
+        if status == 'flagged':
+            for drive in comp.drives:
+                drive_status(drive.id, 'cascade_flagged')
+        db.session.commit()
+    except Exception as e:
+        db.session.commit()
+        raise Exception(e)
+
+def company_drives(id):
+    comp = Company.query.get(id)
+    if not comp :
+        return None
+    
+    data = []
+    for drive in comp.drives:
+        data.append({
+            'id' : drive.id,
+            'title' : drive.title,
+            'desc' : drive.desc,
+            'deadline' : drive.deadline,
+            'ctc' : drive.ctc,
+            'status' : drive.status            
+        })
+    return data
