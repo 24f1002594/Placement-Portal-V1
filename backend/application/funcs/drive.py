@@ -1,5 +1,8 @@
 drfrom ..models import *
 from .application import *
+from datetime import datetime
+
+
 
 def all_drives():
     data = []
@@ -13,6 +16,15 @@ def all_drives():
             'status' : drive.status            
         })
     return data
+
+def new_drive(cid, id, title, desc, pref, min_cgpa, deadline, ctc):
+    dt = datetime.fromisoformat(deadline).astimezone(timezone.utc)
+    db.session.add(Drive(id = id, company_id = cid, title = title, desc = desc, preference = pref, 
+                         min_cgpa = min_cgpa, deadline = dt, ctc = ctc))
+    try :
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
 
 def active_drives():
     data = []

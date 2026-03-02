@@ -1,5 +1,13 @@
 from ..models import *
 
+def apply(did, sid):
+    try:
+        db.session.add(Application(did, sid))
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        return Exception(e)
+    
 def get_applicant(sid):
     student = Student.query.get(sid)
     return ({
