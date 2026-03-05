@@ -1,5 +1,6 @@
 from ..models import *
-from .drive import drive_status
+from .drive import driveStatus
+from werkzeug.security import generate_password_hash
 
 def all_companies():
     data = []
@@ -7,13 +8,20 @@ def all_companies():
         data.append({
             "id" : comp.id,
             "name" : comp.name,
+            "email" : comp.user.email,
             "website" : comp.website,
             "poc" : comp.poc,
             "status" : comp.status
         })
     return data
 
-def get_company(id):
+def active_company(id):
+    comp = Company.query.get(id)
+    if comp.status == "approved":
+        return True
+    return False
+
+def getCompany(id):
     comp = Company.query.get(id)
     if not comp :
         return comp
@@ -27,7 +35,7 @@ def get_company(id):
         }
 
 def new_company(id, email, password, name, website, poc):
-    db.session.add(User(id = id, email = email, password = password, role = "company"))
+    db.session.add(User(id = id, email = email, password = generate_password_hash(password), role = "company"))
     try: 
         db.session.commit()
     except Exception as e:
@@ -38,6 +46,10 @@ def new_company(id, email, password, name, website, poc):
     return id
 
 def edit_company(id, email=None, password = None, name=None, website=None, poc=None):
+    if not active_company(id):
+        return {
+            "Not Allowed"
+        }, 403
     comp = Company.query.get(id)
     if not comp:
         raise Exception("Company Not Found")
@@ -70,13 +82,17 @@ def company_status(id, status = 'approved'):
         comp.status = status
         if status == 'flagged':
             for drive in comp.drives:
-                drive_status(drive.id, 'cascade_flagged')
+                driveStatus(drive.id, 'cascade_flagged')
         db.session.commit()
     except Exception as e:
         db.session.commit()
         raise Exception(e)
 
 def company_drives(id):
+    if not active_company(id):
+        return {
+            "Not Allowed"
+        }, 403
     comp = Company.query.get(id)
     if not comp :
         return None

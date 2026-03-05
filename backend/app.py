@@ -3,7 +3,7 @@ from application.config import LocalDevelopmentConfig
 from application.database import db
 from application.models import User
 from application.security import jwt
-
+from seed import seed_database
 
 
 def create_app():
@@ -16,11 +16,15 @@ def create_app():
 
 app = create_app()
 
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = False ## Remove this later
+
+
 from application.routes import *
 
 if __name__ == "__main__":
     # db.drop_all()
     # db.create_all()
+    # seed_database()
     # db.session.add(User(id = "ADM0001", email = 'admin@plcmt.com' , password = "admin", role = "admin"))
     # db.session.commit()
 

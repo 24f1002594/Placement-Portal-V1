@@ -1,11 +1,13 @@
 from ..models import *
-from .application import application_status
+from .common import application_status
+from werkzeug.security import generate_password_hash
 
 def all_students():
     data = []
     for student in Student.query.all():
         data.append({
             "id" : student.id,
+            "email" : student.user.email,
             "name" : student.name,
             "degree" : student.degree,
             "gender" : student.gender,
@@ -13,7 +15,11 @@ def all_students():
         })
     return data
 
-def get_student(id):
+def active_student(id):
+    student = Student.query.get(id)
+    return not(student.status)
+
+def getStudent(id):
     student = Student.query.get(id)
     if not student:
         return None
@@ -30,7 +36,7 @@ def get_student(id):
     }
 
 def new_student(id, email, password, name, degree, resume, cgpa, gender):
-    db.session.add(User(id = id, email = email, password = password, role = "student"))
+    db.session.add(User(id = id, email = email, password = generate_password_hash(password), role = "student"))
     try: 
         db.session.commit()
     except Exception as e:
@@ -41,6 +47,10 @@ def new_student(id, email, password, name, degree, resume, cgpa, gender):
     return id
 
 def edit_student(id, email=None, password = None, name=None, degree = None, resume = None, cgpa = None, gender = None):
+    if not active_student(id):
+        return {
+            "You are blocked"
+        } , 403
     student = Student.query.get(id)
     if not student:
         raise Exception("Company Not Found")
@@ -85,6 +95,11 @@ def flag_student(id, flag = False):
 
     
 def student_applications(id):
+    if not active_student(id):
+        return {
+            "You are blocked"
+        } , 403
+    
     student = Student.query.get(id)
     if not student :
         return None

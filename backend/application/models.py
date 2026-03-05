@@ -27,7 +27,7 @@ class Company(db.Model):
     name = db.Column(db.Text, nullable = False)
     website = db.Column(db.Text, nullable = False)
     poc = db.Column(db.Text, nullable = False)
-    status = db.Column(Enum("unapproved", "approved", "flagged", name="drive_status"), default = "unapproved")
+    status = db.Column(Enum("unapproved", "approved", "flagged", name="company_status"), default = "unapproved")
     user = db.relationship("User", backref = 'company')
 
 class Drive(db.Model):

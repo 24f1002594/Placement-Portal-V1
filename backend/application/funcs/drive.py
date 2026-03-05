@@ -1,8 +1,7 @@
-drfrom ..models import *
-from .application import *
+from ..models import *
+from .common import *
+
 from datetime import datetime
-
-
 
 def all_drives():
     data = []
@@ -16,6 +15,12 @@ def all_drives():
             'status' : drive.status            
         })
     return data
+
+def active_drive(did):
+    drive = Drive.query.get(did)
+    if did.status == 'approved':
+        return True
+    return False
 
 def new_drive(cid, id, title, desc, pref, min_cgpa, deadline, ctc):
     dt = datetime.fromisoformat(deadline).astimezone(timezone.utc)
@@ -64,12 +69,15 @@ def drive_applicants(id):
     for appl in drive.applicants:
         data.append({
             'student_id' : appl.id,
+            'name' : appl.name,
+            'resume' : appl.resume,
+            'gender' : appl.gender,
             'degree' : appl.degree,
             'cgpa' : appl.cgpa
         })
     return data
 
-def drive_status(id, status = "approved"):
+def driveStatus(id, status = "approved"):
     drive = Drive.query.get(id)
     try :
         if drive.status not in ["expired", 'cascade_flagged', 'rejected']:

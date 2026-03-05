@@ -1,0 +1,16 @@
+from ..models import *
+
+def application_status(did, sid, status='shortlisted'):
+    appl = Application.query.get((did, sid))
+    try :
+        if status != 'cascade_flagged':
+            if appl.status not in ["selected", 'rejected']:
+                appl.status = status
+
+        else :
+            appl.status = status
+        
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        raise Exception(e)
