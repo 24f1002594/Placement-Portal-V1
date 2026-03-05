@@ -58,12 +58,14 @@ def whoami():
         obj['name'] = student.name
         obj['degree'] = student.degree
         obj['gender'] = student.gender
-
+        obj["resume"] = student.resume
+        obj["cgpa"] = student.cgpa
+        obj["status"] = student.status
 
     elif current_user.role == 'company' :
         company = Company.query.get(current_user.id)
         obj['name'] = company.name
-        obj['site'] = company.site
+        obj['website'] = company.website
         obj['poc'] = company.poc
         obj['status'] = company.status
 
@@ -143,12 +145,13 @@ def reister_student():
         return {"message" : "Something Went Wrong"}, 400
     return {}, 200
 
-@app.route("/student/update/<string:id>", methods = ['POST'])
+@app.route("/student/update", methods = ['POST'])
 @roles_required(['student'])
-def update_student(id):
+def update_student():
+    id = current_user.id
     if not active_student(id):
         return {
-            "Not Allowed"
+            "You Are Blocked By Admin"
         }, 403
     data = request.json
     name = data.get('name')
@@ -158,8 +161,11 @@ def update_student(id):
     resume = data.get('resume')
     cgpa = data.get('cgpa')
     gender = data.get('gender')
-    edit_student(id, email, password, name, degree, resume, cgpa, gender)
-    return jsonify(get_student(id))
+    try:
+        edit_student(id, email, password, name, degree, resume, cgpa, gender)
+    except :
+        return {"Something Went Wrong"} , 400
+    return whoami()
 
 @app.route("/student/<string:id>", methods = ['GET'])
 @roles_required(['student'])

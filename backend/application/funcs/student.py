@@ -55,6 +55,7 @@ def edit_student(id, email=None, password = None, name=None, degree = None, resu
     if not student:
         raise Exception("Company Not Found")
     
+    print(name, email, password, degree, resume, cgpa, gender)
     data = {
         'email' : email, 
         'password' : password, 
@@ -68,7 +69,7 @@ def edit_student(id, email=None, password = None, name=None, degree = None, resu
     for prop in data.keys():
         if not data[prop]:
             if prop == 'password':
-                student.user.password = data[prop]  ## Hash Passwords
+                student.user.password = generate_password_hash(data[prop])  ## Hash Passwords
             if prop == 'email':
                 student.user.email = data[prop]
             student.prop = data[prop]
@@ -76,7 +77,6 @@ def edit_student(id, email=None, password = None, name=None, degree = None, resu
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        raise Exception("e")
     
 
 def flag_student(id, flag = False):
