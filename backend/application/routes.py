@@ -13,7 +13,7 @@ def genId():
     return str(random.randint(11, 99)) + str(random.randint(11, 99)) + str(random.randint(11, 99)) + str(random.randint(11, 99))
 
 
-## Role Based Access Control
+## Role Based Access Control(Controlling Decorator)
 from functools import wraps
 
 def roles_required(role_list):
