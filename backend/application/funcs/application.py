@@ -11,6 +11,7 @@ def all_applications():
             "status" : appl.status,
             "updated" : appl.updated
         })
+    return data
 
 def applyDrive(did, sid):
     try:

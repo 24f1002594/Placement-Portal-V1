@@ -1,0 +1,9 @@
+import { EmptyList, StatusPill } from '../../components/ui/PortalUI'
+import { dateLabel } from '../../utils/format'
+import { Link } from 'react-router-dom'
+
+export default function StudentApplicationsTable({ applications, onWithdraw, onRespond }) {
+  return <div className="panel mt-4"><div className="panel-heading"><div><div className="auth-kicker">APPLICATION TRACKER</div><h2>Your applications</h2></div><span className="count-pill">{applications.length} total</span></div>
+    <div className="table-responsive" tabIndex={0} aria-label="Applications table; scroll horizontally to see all columns"><table className="table portal-table align-middle"><thead><tr><th>Company and role</th><th>Applied</th><th>Interview</th><th>Status</th><th>Next step</th></tr></thead><tbody>{applications.map(application => <tr key={application.drive_id}><td><strong><Link to={`/student/jobs/${encodeURIComponent(application.drive_id)}`}>{application.title}</Link></strong><small>{application.company}</small></td><td>{dateLabel(application.applied || application.updated)}</td><td>{application.time ? new Date(application.time).toLocaleString() : '—'}</td><td><StatusPill status={application.status} /></td><td>{application.status === 'applied' && <button className="btn btn-sm btn-outline-danger" onClick={() => onWithdraw(application.drive_id)}>Withdraw</button>}{application.status === 'offered' && <div className="d-flex gap-2"><button className="btn btn-sm btn-success" onClick={() => onRespond(application.drive_id, 'accept')}>Accept</button><button className="btn btn-sm btn-outline-secondary" onClick={() => onRespond(application.drive_id, 'decline')}>Decline</button></div>}</td></tr>)}</tbody></table>{applications.length === 0 && <EmptyList title="No applications yet" detail="Eligible drives you apply to will appear here." />}</div>
+  </div>
+}

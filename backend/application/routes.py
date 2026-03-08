@@ -200,7 +200,7 @@ def drive_apply():
     print(did)
     try:
         applyDrive(did,sid)
-        return jsonify(active_drives())
+        return jsonify(student_applications(sid))
 
     except Exception as e:
         return {"message" : "Something Went Wrong"},400

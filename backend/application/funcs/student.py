@@ -114,7 +114,6 @@ def student_applications(id):
             'status' : appl.status,
             'drive_id' : drive.id,
             'title' : drive.title,
-            'desc' : drive.desc,
             'ctc' : drive.ctc
         })
     return data
