@@ -1,7 +1,7 @@
 from .database import db
 from sqlalchemy import Enum, CheckConstraint, Numeric
 from datetime import datetime, timezone
-
+#models done
 class User(db.Model):
     id = db.Column(db.Text, primary_key = True)
     email = db.Column(db.Text, unique = True, nullable = False)
