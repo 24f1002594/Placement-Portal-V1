@@ -34,16 +34,15 @@ def unix_time():
 ## Login
 @app.route("/login", methods = ["POST"])
 def login():
-    if request.method == "POST":
-        email = request.json.get("email" , None)
-        password = request.json.get("password", None)
+    email = request.json.get("email" , None)
+    password = request.json.get("password", None)
 
-        user = User.query.filter_by(email = email).one_or_none()
-        if  not (user and  check_password_hash(user.password, password)):
-            return jsonify("Wrong Credentials"), 401
+    user = User.query.filter_by(email = email).one_or_none()
+    if  not (user and  check_password_hash(user.password, password)):
+        return jsonify("Wrong Credentials"), 401
 
-        access_token = create_access_token(identity=user)
-        return jsonify(access_token=access_token)
+    access_token = create_access_token(identity=user)
+    return jsonify(access_token=access_token)
     
 @app.route("/whoami", methods = ["GET"])
 @jwt_required()
@@ -53,7 +52,12 @@ def whoami():
     obj['email'] = current_user.email
     obj['role'] = current_user.role
 
-    if current_user.role == 'student' :
+    if current_user.role == 'admin' :
+        obj["student_count"] = student_count()
+        obj["company_count"] = company_count()
+        obj["drive_count"] = drive_count()
+
+    elif current_user.role == 'student' :
         student = Student.query.get(current_user.id)
         obj['name'] = student.name
         obj['degree'] = student.degree
@@ -125,6 +129,12 @@ def status_student(id):
     flag_student(id, flag)
     return jsonify(all_students())
 
+###Applications
+@app.route("/admin/applications", methods = ['GET'])
+@roles_required(['admin'])
+def applications():
+    return jsonify(all_applications())
+
 ########################################################################################################
 #Student APIs
 
@@ -149,10 +159,11 @@ def reister_student():
 @roles_required(['student'])
 def update_student():
     id = current_user.id
+    print(id)
     if not active_student(id):
-        return {
-            "You Are Blocked By Admin"
-        }, 403
+        return {{
+            "message" : "You Are Blocked By Admin"
+        }}, 403
     data = request.json
     name = data.get('name')
     email = data.get('email')
@@ -163,18 +174,9 @@ def update_student():
     gender = data.get('gender')
     try:
         edit_student(id, email, password, name, degree, resume, cgpa, gender)
-    except :
-        return {"Something Went Wrong"} , 400
+    except Exception as e:
+        return {"message" : "Something Went Wrong"} , 400
     return whoami()
-
-@app.route("/student/<string:id>", methods = ['GET'])
-@roles_required(['student'])
-def get_student(id):
-    if not active_student(id):
-        return {
-            "Not Allowed"
-        }, 403
-    return jsonify(get_student(id))
 
 @app.route("/student/drives", methods = ['GET'])
 @roles_required(['student'])
@@ -183,29 +185,30 @@ def student_drives():
 
 @app.route("/student/drive/<string:id>", methods = ['GET'])
 @roles_required(['student'])
-def student_drive():
+def student_drive(id):
     return jsonify(get_drive(id))
 
 @app.route("/student/drive/apply", methods = ['GET'])
 @roles_required(['student'])
 def drive_apply():
-    sid = request.args.get("sid")
+    sid = current_user.id
     if not active_student(sid):
         return {
             "Not Allowed"
         }, 403
     did = request.args.get("did")
+    print(did)
     try:
-        apply(did,sid)
+        applyDrive(did,sid)
         return jsonify(active_drives())
 
     except Exception as e:
-        return {},400
+        return {"message" : "Something Went Wrong"},400
 
 @app.route("/student/applications", methods = ['GET'])
 @roles_required(['student'])
 def drive_status():
-    sid = request.args.get("sid")
+    sid = current_user.id
     if not active_student(sid):
         return {
             "Not Allowed"
@@ -243,14 +246,14 @@ def update_company(id):
     edit_company(id, email, password, name, website, poc)
     return jsonify(get_company(id))
 
-@app.route("/company/new/drive", methods = ['POST'])
+@app.route("/company/new_drive", methods = ['POST'])
 @roles_required(['company'])
-def new_drive(id):
+def newDrive():
     data = request.json
-    cid = data.get('cid')
+    cid = current_user.id
     if not active_company(cid):
         return {
-            "Not Allowed"
+            "messgae" : "Not Allowed"
         }, 403
     title = data.get('title')
     desc = data.get('desc')
@@ -263,20 +266,13 @@ def new_drive(id):
         new_drive(cid,did,title,desc,pref,min_cgpa,deadline,ctc)
         return jsonify(company_drives(cid))
     except Exception as e:
+        print(e)
         return {},400
 
-@app.route("/company/<string:id>", methods = ['GET'])
+@app.route("/company/drives", methods = ['GET'])
 @roles_required(['company'])
-def get_company(id):
-    if not active_company(id):
-        return {
-            "Not Allowed"
-        }, 403
-    return jsonify(get_company(id))
-
-@app.route("/company/drives/<string:id>", methods = ['GET'])
-@roles_required(['company'])
-def drives_company(id):
+def drives_company():
+    id = current_user.id
     if not active_company(id):
         return {
             "Not Allowed"
@@ -286,9 +282,9 @@ def drives_company(id):
 @app.route("/company/drive/applicant", methods = ['GET'])
 @roles_required(['company'])
 def drives_applicant():
-    if not active_company(id):
+    if not active_company(current_user.id):
         return {
-            "Not Allowed"
+            "message" : "Not Allowed"
         }, 403
     did = request.args.get('did')
     return jsonify(drive_applicants(did))

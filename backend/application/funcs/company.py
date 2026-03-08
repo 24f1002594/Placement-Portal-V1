@@ -2,6 +2,9 @@ from ..models import *
 from .drive import driveStatus
 from werkzeug.security import generate_password_hash
 
+def company_count():
+    return Company.query.count()
+
 def all_companies():
     data = []
     for comp in Company.query.all():

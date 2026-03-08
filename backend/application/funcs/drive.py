@@ -3,6 +3,9 @@ from .common import *
 
 from datetime import datetime
 
+def drive_count():
+    return Drive.query.count()
+
 def all_drives():
     data = []
     for drive in Drive.query.all():
@@ -18,7 +21,7 @@ def all_drives():
 
 def active_drive(did):
     drive = Drive.query.get(did)
-    if did.status == 'approved':
+    if drive.status == 'approved':
         return True
     return False
 
@@ -30,6 +33,7 @@ def new_drive(cid, id, title, desc, pref, min_cgpa, deadline, ctc):
         db.session.commit()
     except Exception as e:
         db.session.rollback()
+        raise Exception(e)
 
 def active_drives():
     data = []
@@ -41,7 +45,6 @@ def active_drives():
             'id' : drive.id,
             'company_name' : drive.company.name,
             'title' : drive.title,
-            'preference' : drive.preference,
             'min_cgpa' : drive.min_cgpa,
             'deadline' : drive.deadline,
         })

@@ -2,6 +2,9 @@ from ..models import *
 from .common import application_status
 from werkzeug.security import generate_password_hash
 
+def student_count():
+    return Student.query.count()
+
 def all_students():
     data = []
     for student in Student.query.all():
@@ -48,12 +51,10 @@ def new_student(id, email, password, name, degree, resume, cgpa, gender):
 
 def edit_student(id, email=None, password = None, name=None, degree = None, resume = None, cgpa = None, gender = None):
     if not active_student(id):
-        return {
-            "You are blocked"
-        } , 403
+        raise Exception("You are blocked")
     student = Student.query.get(id)
     if not student:
-        raise Exception("Company Not Found")
+        raise Exception("Student Not Found")
     
     print(name, email, password, degree, resume, cgpa, gender)
     data = {
@@ -67,12 +68,13 @@ def edit_student(id, email=None, password = None, name=None, degree = None, resu
     }
     
     for prop in data.keys():
-        if not data[prop]:
+        if data[prop] != None:
             if prop == 'password':
                 student.user.password = generate_password_hash(data[prop])  ## Hash Passwords
             if prop == 'email':
                 student.user.email = data[prop]
-            student.prop = data[prop]
+            setattr(student, prop, data[prop])
+            print()
     try: 
         db.session.commit()
     except Exception as e:
@@ -108,7 +110,6 @@ def student_applications(id):
     for drive in student.drives:
         appl = Application.query.get((drive.id, id))
         data.append({
-            'id' : appl.id,
             'updated' : appl.updated,
             'status' : appl.status,
             'drive_id' : drive.id,
