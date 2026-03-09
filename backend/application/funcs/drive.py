@@ -60,23 +60,23 @@ def get_drive(id):
         'min_cgpa' : drive.min_cgpa,
         'deadline' : drive.deadline,
         'ctc' : drive.ctc,
-        'company_id' : drive.company.id,
         'company_name' : drive.company.name,
-        'company_website' : drive.company.website,
-        'company_poc' : drive.company.poc,
+        'company_website' : drive.company.website
     }
 
 def drive_applicants(id):
     drive = Drive.query.get(id)
     data = []
     for appl in drive.applicants:
+        form = Application.query.get(id, appl.id)
         data.append({
             'student_id' : appl.id,
             'name' : appl.name,
             'resume' : appl.resume,
             'gender' : appl.gender,
             'degree' : appl.degree,
-            'cgpa' : appl.cgpa
+            'cgpa' : appl.cgpa,
+            'status' : form.status
         })
     return data
 

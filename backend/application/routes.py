@@ -230,9 +230,10 @@ def register_company():
     new_company(id, email, password, name, website, poc)
     return {}, 200
 
-@app.route("/company/update/<string:id>", methods = ['POST'])
+@app.route("/company/update", methods = ['POST'])
 @roles_required(['company'])
-def update_company(id):
+def update_company():
+    id = current_user.id
     if not active_company(id):
         return {
             "Not Allowed"
@@ -244,7 +245,7 @@ def update_company(id):
     website = data.get('website')
     poc = data.get('poc')
     edit_company(id, email, password, name, website, poc)
-    return jsonify(get_company(id))
+    return {}, 200
 
 @app.route("/company/new_drive", methods = ['POST'])
 @roles_required(['company'])

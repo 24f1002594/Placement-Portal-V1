@@ -63,17 +63,19 @@ def edit_company(id, email=None, password = None, name=None, website=None, poc=N
         'name' : name, 
         'website' : website, 
         'poc' : poc
-    }
-    
+    }    
     for prop in data.keys():
-        if not data[prop]:
+        if data[prop] != None:
             if prop == 'password':
-                comp.user.password = data[prop]  ## Hash Passwords
+                comp.user.password = generate_password_hash(data[prop])  ## Hash Passwords
             if prop == 'email':
                 comp.user.email = data[prop]
-            comp.prop = data[prop]
+            setattr(comp, prop, data[prop])
     try: 
         db.session.commit()
+        print(data)
+        print("Done")
+        print(getCompany(id))
     except Exception as e:
         db.session.rollback()
         raise Exception("e")
