@@ -68,7 +68,7 @@ def drive_applicants(id):
     drive = Drive.query.get(id)
     data = []
     for appl in drive.applicants:
-        form = Application.query.get(id, appl.id)
+        form = Application.query.get((id, appl.id))
         data.append({
             'student_id' : appl.id,
             'name' : appl.name,

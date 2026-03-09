@@ -18,8 +18,8 @@ def all_companies():
         })
     return data
 
-def active_company(id):
-    comp = Company.query.get(id)
+def active_company(cid):
+    comp = Company.query.get(cid)
     if comp.status == "approved":
         return True
     return False

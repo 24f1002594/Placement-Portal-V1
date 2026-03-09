@@ -113,7 +113,6 @@ def verify_drive(id):
         print(status)
         driveStatus(id, status)
         return jsonify(all_drives())
-    return "Something Went Wrong", 400
 
 
 ###Students
@@ -197,12 +196,12 @@ def drive_apply():
             "Not Allowed"
         }, 403
     did = request.args.get("did")
-    print(did)
     try:
         applyDrive(did,sid)
         return jsonify(student_applications(sid))
 
     except Exception as e:
+
         return {"message" : "Something Went Wrong"},400
 
 @app.route("/student/applications", methods = ['GET'])
@@ -296,7 +295,8 @@ def update_applicant():
     did = request.args.get('did')
     sid = request.args.get('sid')
     status = request.args.get('status')
-    if not active_company(id):
+    print(did, sid, status)
+    if not active_company(current_user.id):
         return {
             "Not Allowed"
         }, 403
