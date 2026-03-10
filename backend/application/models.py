@@ -40,6 +40,7 @@ class Drive(db.Model):
     deadline = db.Column(db.DateTime(timezone = True), nullable = False)
     ctc = db.Column(Numeric(6,2), nullable = False) #In LPA
     status = db.Column(Enum("unapproved", "rejected", "approved", "expired", 'cascade_flagged', name="drive_status"), default = "unapproved")
+    dated=db.Column(db.DateTime(timezone=True), default=lambda : datetime.now(timezone.utc))
     company = db.relationship("Company", backref = 'drives')
     __table_args__ = (
         CheckConstraint('min_cgpa >= 4.0 AND min_cgpa <= 10.0', name='check_cgpa_range'),

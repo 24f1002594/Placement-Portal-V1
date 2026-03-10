@@ -113,3 +113,17 @@ def company_drives(id):
             'status' : drive.status            
         })
     return data
+
+def company_data(cid):
+    comp = Company.query.get(cid)
+    drives = comp.drives
+    applicants = 0
+    for drive in drives:
+        applicants += len(drive.applicants)
+    avg = 0
+    if len(drives) != 0:
+        avg = applicants / len(drives)
+    return {
+        "drive" : len(drives),
+        "avg_applicants" : avg
+    }

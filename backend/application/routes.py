@@ -1,4 +1,4 @@
-from flask import current_app as app, jsonify, request, abort
+from flask import current_app as app, jsonify, request, abort, send_from_directory
 from .models import *
 from flask_jwt_extended import create_access_token, current_user, jwt_required
 from .funcs.application import *
@@ -8,6 +8,8 @@ from .funcs.student import *
 import time
 from werkzeug.security import check_password_hash
 import random
+from celery.result import AsyncResult
+from .tasks import csv_report, admin_report
 
 def genId():
     return str(random.randint(11, 99)) + str(random.randint(11, 99)) + str(random.randint(11, 99)) + str(random.randint(11, 99))
@@ -68,10 +70,13 @@ def whoami():
 
     elif current_user.role == 'company' :
         company = Company.query.get(current_user.id)
+        stats = company_data(current_user.id)
         obj['name'] = company.name
         obj['website'] = company.website
         obj['poc'] = company.poc
         obj['status'] = company.status
+        obj['drive_count'] = stats['drive']
+        obj['avg_applicants'] = stats['avg_applicants']
 
     return jsonify(obj)
 
@@ -158,11 +163,10 @@ def reister_student():
 @roles_required(['student'])
 def update_student():
     id = current_user.id
-    print(id)
-    if not active_student(id):
-        return {{
-            "message" : "You Are Blocked By Admin"
-        }}, 403
+    if not active_student(current_user.id):
+        return {
+            "err" : "Not Allowed"
+        }, 403
     data = request.json
     name = data.get('name')
     email = data.get('email')
@@ -180,11 +184,19 @@ def update_student():
 @app.route("/student/drives", methods = ['GET'])
 @roles_required(['student'])
 def student_drives():
+    if not active_student(current_user.id):
+        return {
+            "err" : "Not Allowed"
+        }, 403
     return jsonify(active_drives())
 
 @app.route("/student/drive/<string:id>", methods = ['GET'])
 @roles_required(['student'])
 def student_drive(id):
+    if not active_student(current_user.id):
+        return {
+            "err" : "Not Allowed"
+        }, 403
     return jsonify(get_drive(id))
 
 @app.route("/student/drive/apply", methods = ['GET'])
@@ -193,7 +205,7 @@ def drive_apply():
     sid = current_user.id
     if not active_student(sid):
         return {
-            "Not Allowed"
+            "err" : "Not Allowed"
         }, 403
     did = request.args.get("did")
     try:
@@ -210,9 +222,30 @@ def drive_status():
     sid = current_user.id
     if not active_student(sid):
         return {
-            "Not Allowed"
+            "err" : "Not Allowed"
         }, 403
     return jsonify(student_applications(sid))
+
+@app.route("/student/report", methods = ['GET'])
+@roles_required(['student'])
+def report():
+    if not active_student(current_user.id):
+        return {
+            "err" : "Not Allowed"
+        }, 403
+    res = csv_report.delay(current_user.id)
+    return res.id
+
+@app.route("/student/report/<string:id>", methods = ['GET'])
+def report_down(id):
+    data = AsyncResult(id)
+    return send_from_directory("files", data.result)
+
+# testing route
+# @app.route("/mail", methods = ['GET'])
+# def mail():
+#     admin_report.delay()
+#     return "Done",200
 
 ########################################################################################################
 #Company APIs
@@ -235,7 +268,7 @@ def update_company():
     id = current_user.id
     if not active_company(id):
         return {
-            "Not Allowed"
+            "err" : "Not Allowed"
         }, 403
     data = request.json
     name = data.get('name')
@@ -253,7 +286,7 @@ def newDrive():
     cid = current_user.id
     if not active_company(cid):
         return {
-            "messgae" : "Not Allowed"
+            "err" : "Not Allowed"
         }, 403
     title = data.get('title')
     desc = data.get('desc')
@@ -275,7 +308,7 @@ def drives_company():
     id = current_user.id
     if not active_company(id):
         return {
-            "Not Allowed"
+            "err" : "Not Allowed"
         }, 403
     return jsonify(company_drives(id))
 
@@ -298,7 +331,7 @@ def update_applicant():
     print(did, sid, status)
     if not active_company(current_user.id):
         return {
-            "Not Allowed"
+            "err" : "Not Allowed"
         }, 403
     if status in ["shortlisted", "selected", 'rejected']:
         application_status(did, sid, status)

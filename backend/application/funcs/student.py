@@ -113,6 +113,7 @@ def student_applications(id):
             'updated' : appl.updated,
             'status' : appl.status,
             'drive_id' : drive.id,
+            'company' : drive.company.name,
             'title' : drive.title,
             'ctc' : drive.ctc
         })
