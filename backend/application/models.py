@@ -47,8 +47,8 @@ class Drive(db.Model):
     )
 
 class Application(db.Model):
-    drive_id = db.Column(db.Text, db.ForeignKey("drive.id"), primary_key = True)
-    student_id = db.Column(db.Text, db.ForeignKey("student.id"), primary_key = True)
+    drive_id = db.Column(db.Text, db.ForeignKey("drive.id"), primary_key = True) #primary key
+    student_id = db.Column(db.Text, db.ForeignKey("student.id"), primary_key = True) #primary key (ensures no duplicate applications)
     dated=db.Column(db.DateTime(timezone=True), default=lambda : datetime.now(timezone.utc))
     updated=db.Column(db.DateTime(timezone=True), default=lambda : datetime.now(timezone.utc), onupdate=lambda : datetime.now(timezone.utc))
     status = db.Column(Enum("applied", "shortlisted", "selected", 'rejected', 'cascade_flagged', name="application_status"), default = "applied")
