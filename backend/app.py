@@ -7,6 +7,8 @@ from flask_cors import CORS
 from application.celery_init import celery_init_app
 from celery.schedules import crontab
 from application.tasks import *
+from application.cache import cache
+from datetime import datetime
 
 def create_app():
     app = Flask(__name__)
@@ -17,7 +19,15 @@ def create_app():
     app.app_context().push()
     return app
 
+
 app = create_app()
+
+app.config["CACHE_TYPE"] = "RedisCache"
+app.config["CACHE_REDIS_URL"] = "redis://localhost:6379/0"
+app.config["CACHE_DEFAULT_TIMEOUT"] = 300
+
+cache.init_app(app)
+
 celery = celery_init_app(app)
 celery.autodiscover_tasks()
 
@@ -37,6 +47,7 @@ app.config["JWT_ACCESS_TOKEN_EXPIRES"] = False ## Remove this later
 
 from application.routes import *
 
+
 if __name__ == "__main__":
     # db.drop_all()
     # db.create_all()
@@ -45,3 +56,4 @@ if __name__ == "__main__":
     # db.session.commit()
 
     app.run()
+

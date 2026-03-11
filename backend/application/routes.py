@@ -10,6 +10,7 @@ from werkzeug.security import check_password_hash
 import random
 from celery.result import AsyncResult
 from .tasks import csv_report, admin_report, application_update
+from .cache import cache
 
 def genId():
     return str(random.randint(11, 99)) + str(random.randint(11, 99)) + str(random.randint(11, 99)) + str(random.randint(11, 99))
@@ -134,8 +135,9 @@ def status_student(id):
     return jsonify(all_students())
 
 ###Applications
-@app.route("/admin/applications", methods = ['GET'])
+@app.route("/admin/applications", methods=['GET'])
 @roles_required(['admin'])
+@cache.cached(timeout=300, key_prefix="applications")  # cache the response globally
 def applications():
     return jsonify(all_applications())
 
