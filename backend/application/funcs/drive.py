@@ -76,7 +76,8 @@ def drive_applicants(id):
             'gender' : appl.gender,
             'degree' : appl.degree,
             'cgpa' : appl.cgpa,
-            'status' : form.status
+            'status' : form.status,
+            'time' : form.scheduled
         })
     return data
 

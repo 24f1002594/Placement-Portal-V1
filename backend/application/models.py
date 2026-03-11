@@ -51,4 +51,5 @@ class Application(db.Model):
     student_id = db.Column(db.Text, db.ForeignKey("student.id"), primary_key = True) #primary key (ensures no duplicate applications)
     dated=db.Column(db.DateTime(timezone=True), default=lambda : datetime.now(timezone.utc))
     updated=db.Column(db.DateTime(timezone=True), default=lambda : datetime.now(timezone.utc), onupdate=lambda : datetime.now(timezone.utc))
-    status = db.Column(Enum("applied", "shortlisted", "selected", 'rejected', 'cascade_flagged', name="application_status"), default = "applied")
+    scheduled=db.Column(db.DateTime(timezone=True), nullable = True)
+    status = db.Column(Enum("applied", "shortlisted", "selected", 'scheduled','rejected', 'cascade_flagged', name="application_status"), default = "applied")

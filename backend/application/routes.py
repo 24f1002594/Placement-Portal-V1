@@ -9,7 +9,7 @@ import time
 from werkzeug.security import check_password_hash
 import random
 from celery.result import AsyncResult
-from .tasks import csv_report, admin_report
+from .tasks import csv_report, admin_report, application_update
 
 def genId():
     return str(random.randint(11, 99)) + str(random.randint(11, 99)) + str(random.randint(11, 99)) + str(random.randint(11, 99))
@@ -328,12 +328,14 @@ def update_applicant():
     did = request.args.get('did')
     sid = request.args.get('sid')
     status = request.args.get('status')
-    print(did, sid, status)
+    time = request.args.get("time", None)
     if not active_company(current_user.id):
         return {
             "err" : "Not Allowed"
         }, 403
-    if status in ["shortlisted", "selected", 'rejected']:
-        application_status(did, sid, status)
+    if status in ["shortlisted", "selected", 'rejected', 'scheduled']:
+        application_status(did, sid, status, time)
+        user = User.query.get(sid)
+        application_update(user.email, did, status)
         return jsonify(drive_applicants(did))
     return {}, 400

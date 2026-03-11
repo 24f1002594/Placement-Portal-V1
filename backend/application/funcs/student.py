@@ -115,6 +115,7 @@ def student_applications(id):
             'drive_id' : drive.id,
             'company' : drive.company.name,
             'title' : drive.title,
-            'ctc' : drive.ctc
+            'ctc' : drive.ctc,
+            'time' : appl.scheduled
         })
     return data
