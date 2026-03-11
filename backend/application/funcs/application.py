@@ -1,10 +1,11 @@
 from ..models import *
 from .student import *
 from .drive import active_drive
+from sqlalchemy.exc import IntegrityError
 
-def all_applications():
+def all_applications(records=None):
     data = []
-    for appl in Application.query.all():
+    for appl in records if records is not None else Application.query.all():
         data.append({
             "drive_id" : appl.drive_id,
             "student_id" : appl.student_id,
@@ -18,12 +19,15 @@ def applyDrive(did, sid):
         if active_student(sid) and active_drive(did):
             db.session.add(Application(drive_id = did, student_id=sid))
             db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise
     except Exception as e:
         db.session.rollback()
         raise Exception(e)
     
 def get_applicant(sid):
-    student = Student.query.get(sid)
+    student = db.session.get(Student, sid)
     return ({
         'name' : student.name,
         'degree' : student.degree,

@@ -29,7 +29,10 @@ components:
         name: { type: string }
         email: { type: string }
         degree: { type: string }
+        branch: { type: string }
+        graduation_year: { type: integer }
         resume: { type: string, description: "Markdown formatted resume" }
+        resume_filename: { type: string, nullable: true, description: "Uploaded PDF or Word resume file" }
         cgpa: { type: number, format: float }
         gender: { type: boolean, description: "True for Male, False for Female" }
         status: { type: boolean, description: "True if flagged" }
@@ -41,7 +44,7 @@ components:
         name: { type: string }
         website: { type: string, format: uri }
         poc: { type: string, description: "Point of Contact" }
-        status: { type: string, enum: [unapproved, approved, flagged] }
+        status: { type: string, enum: [unapproved, approved, rejected, flagged] }
 
     Drive:
       type: object
@@ -51,21 +54,150 @@ components:
         title: { type: string }
         desc: { type: string }
         preference: { type: string }
+        eligible_branches: { type: string, description: "Comma-separated branch names or All" }
+        eligible_years: { type: string, description: "Comma-separated graduation years or All" }
         min_cgpa: { type: number }
         deadline: { type: string, format: date-time }
         ctc: { type: number, description: "LPA" }
-        status: { type: string, enum: [unapproved, approved, rejected, expired, cascade_flagged] }
+        status: { type: string, enum: [unapproved, approved, rejected, closed, expired, cascade_flagged] }
 
     Application:
       type: object
       properties:
         drive_id: { type: string }
         student_id: { type: string }
-        status: { type: string, enum: [applied, shortlisted, selected, scheduled, rejected, cascade_flagged] }
+        status: { type: string, enum: [applied, shortlisted, selected, scheduled, offered, offer_accepted, offer_declined, withdrawn, rejected, cascade_flagged] }
         updated: { type: string, format: date-time }
         scheduled: { type: string, format: date-time, nullable: true }
 
 paths:
+  /admin/announcements:
+    post:
+      summary: Send an announcement to all students and companies
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, message]
+              properties:
+                title: { type: string, maxLength: 160 }
+                message: { type: string, maxLength: 1000 }
+      responses:
+        201: { description: Announcement sent with recipient count }
+        400: { description: Invalid announcement }
+        403: { description: Admin role required }
+  /api/public/stats:
+    get:
+      summary: Get aggregate public placement statistics
+      tags: [Public]
+      responses:
+        200:
+          description: Aggregated placement counts and trends without student or account identifiers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_students: { type: integer }
+                  total_companies: { type: integer }
+                  total_drives: { type: integer }
+                  total_placements: { type: integer, description: Distinct students selected for at least one drive }
+                  avg_ctc: { type: number, description: Average CTC in LPA }
+                  monthly_trend: { type: array, items: { type: object } }
+                  top_companies: { type: array, items: { type: object } }
+                  status_distribution: { type: object, additionalProperties: { type: integer } }
+                  top_skills: { type: array, items: { type: object } }
+
+  /api/ats/score:
+    post:
+      summary: Score resume keyword overlap without storing submitted text
+      tags: [Career Tools]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resume, job_description]
+              properties:
+                resume: { type: string, maxLength: 200000 }
+                job_description: { type: string, maxLength: 100000 }
+                preferences: { type: string, maxLength: 10000 }
+      responses:
+        200:
+          description: Keyword overlap score and keyword lists
+        400:
+          description: Required input is missing or invalid
+        413:
+          description: Input exceeds the maximum length
+
+  /api/ats/analyze:
+    post:
+      summary: Extract and score a PDF or DOCX resume in memory
+      tags: [Career Tools]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [resume, job_description]
+              properties:
+                resume: { type: string, format: binary }
+                job_description: { type: string, maxLength: 100000 }
+                preferences: { type: string, maxLength: 10000 }
+      responses:
+        200:
+          description: Explainable compatibility score and detected resume sections; response is private and not cached
+        400:
+          description: Invalid resume type, unreadable document, or required input is missing
+        413:
+          description: Input exceeds the maximum length
+
+  /analytics/student:
+    get:
+      summary: Get authenticated student's application analytics
+      tags: [Analytics]
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: start, in: query, schema: { type: string, format: date } }
+        - { name: end, in: query, schema: { type: string, format: date } }
+      responses:
+        200: { description: Student-scoped application totals and trends }
+        403: { description: Inactive student account }
+
+  /analytics/company:
+    get:
+      summary: Get authenticated company's recruitment analytics
+      tags: [Analytics]
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: start, in: query, schema: { type: string, format: date } }
+        - { name: end, in: query, schema: { type: string, format: date } }
+      responses:
+        200: { description: Company-scoped openings, applicants, status totals and trends }
+        403: { description: Inactive company account }
+
+  /analytics/admin:
+    get:
+      summary: Get placement office analytics
+      tags: [Analytics]
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: start, in: query, schema: { type: string, format: date } }
+        - { name: end, in: query, schema: { type: string, format: date } }
+      responses:
+        200: { description: Aggregate placement rates, department and company hiring, salary statistics and trends }
+        403: { description: Admin role required }
+
   /login:
     post:
       summary: Authenticate user and return JWT
@@ -101,19 +233,116 @@ paths:
         200:
           description: OK
 
+  /password-reset/request:
+    post:
+      summary: Send a one-time password reset link when an account exists
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        200:
+          description: Generic response that does not reveal account existence
+
+  /password-reset/confirm:
+    post:
+      summary: Set a new password using a one-time reset token
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string }
+                password: { type: string, minLength: 8 }
+      responses:
+        200:
+          description: Password updated and existing access tokens revoked
+        400:
+          description: Invalid, expired, or previously used reset token
+
   # Admin Endpoints
   /admin/companies:
     get:
-      summary: List all companies
+      summary: List companies; pagination and search are opt-in for compatibility
       tags: [Admin]
       security:
         - bearerAuth: []
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
       responses:
         200:
-          description: OK
+          description: Legacy array without query parameters, otherwise a paginated result envelope
+
+  /admin/students:
+    get:
+      summary: List students with optional search and pagination
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+      responses:
+        200: { description: Legacy array or paginated result envelope }
+
+  /admin/applications:
+    get:
+      summary: List applications with optional search and pagination
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+      responses:
+        200: { description: Legacy array or paginated result envelope }
+
+  /notifications:
+    get:
+      summary: List notifications for the signed-in account
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        200: { description: User-scoped notifications and unread count }
+
+  /notifications/{notification_id}/read:
+    post:
+      summary: Mark an owned notification as read
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: notification_id, in: path, required: true, schema: { type: string } }
+      responses:
+        200: { description: Notification marked as read }
+        404: { description: Notification not found for this account }
+
+  /notifications/read-all:
+    post:
+      summary: Mark the signed-in account's notifications as read
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        200: { description: Notifications marked as read }
 
   /admin/approve_company/{id}:
-    get:
+    post:
       summary: Approve a company registration
       tags: [Admin]
       parameters:
@@ -127,8 +356,23 @@ paths:
         200:
           description: OK
 
+  /admin/reject_company/{id}:
+    post:
+      summary: Reject a company registration
+      tags: [Admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: OK
+
   /admin/block_company/{id}:
-    get:
+    post:
       summary: Block/Flag a company
       tags: [Admin]
       parameters:
@@ -144,16 +388,20 @@ paths:
 
   /admin/drives:
     get:
-      summary: List all placement drives
+      summary: List placement drives with optional search and pagination
       tags: [Admin]
       security:
         - bearerAuth: []
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
       responses:
         200:
-          description: OK
+          description: Legacy array or paginated result envelope
 
   /admin/verify_drive/{id}:
-    get:
+    post:
       summary: Verify/Approve or Reject a drive
       tags: [Admin]
       parameters:
@@ -161,12 +409,17 @@ paths:
           in: path
           required: true
           schema: { type: string }
-        - name: status
-          in: query
-          required: true
-          schema: { type: string, enum: [approved, rejected] }
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [approved, rejected] }
       responses:
         200:
           description: OK
@@ -182,7 +435,7 @@ paths:
           description: OK
 
   /admin/flag_student/{id}:
-    get:
+    post:
       summary: Flag or unflag a student
       tags: [Admin]
       parameters:
@@ -190,13 +443,17 @@ paths:
           in: path
           required: true
           schema: { type: string }
-        - name: flag
-          in: query
-          required: false
-          description: "Empty for false, any value for true"
-          schema: { type: string }
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [flag]
+              properties:
+                flag: { type: boolean }
       responses:
         200:
           description: OK
@@ -226,6 +483,8 @@ paths:
                 email: { type: string }
                 password: { type: string }
                 degree: { type: string }
+                branch: { type: string }
+                graduation_year: { type: integer }
                 resume: { type: string }
                 cgpa: { type: number }
                 gender: { type: boolean }
@@ -249,6 +508,8 @@ paths:
                 email: { type: string }
                 password: { type: string }
                 degree: { type: string }
+                branch: { type: string }
+                graduation_year: { type: integer }
                 resume: { type: string }
                 cgpa: { type: number }
                 gender: { type: boolean }
@@ -267,20 +528,27 @@ paths:
           description: OK
 
   /student/drive/apply:
-    get:
+    post:
       summary: Apply for a specific drive
       tags: [Student]
-      parameters:
-        - name: did
-          in: query
-          required: true
-          description: Drive ID
-          schema: { type: string }
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [did]
+              properties:
+                did: { type: string }
       responses:
         200:
           description: Success
+        400:
+          description: Eligibility or deadline check failed
+        409:
+          description: The student already applied
 
   /student/applications:
     get:
@@ -292,15 +560,142 @@ paths:
         200:
           description: OK
 
-  /student/report:
+  /student/saved:
     get:
-      summary: Trigger CSV report generation (Async)
+      summary: List the signed-in student's saved approved drives
       tags: [Student]
       security:
         - bearerAuth: []
       responses:
         200:
-          description: Task ID returned
+          description: Saved opportunities
+
+  /student/saved/{drive_id}:
+    parameters:
+      - name: drive_id
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Save an approved drive
+      tags: [Student]
+      security:
+        - bearerAuth: []
+      responses:
+        201:
+          description: Drive saved
+    delete:
+      summary: Remove a drive from saved items
+      tags: [Student]
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Drive removed
+
+  /student/applications/{drive_id}/withdraw:
+    post:
+      summary: Withdraw an application before company review
+      tags: [Student]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: drive_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        200:
+          description: Application withdrawn
+        409:
+          description: Application has already been reviewed
+
+  /student/applications/{drive_id}/offer:
+    post:
+      summary: Accept or decline an offer
+      tags: [Student]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: drive_id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [response]
+              properties:
+                response: { type: string, enum: [accept, decline] }
+      responses:
+        200:
+          description: Offer response recorded
+        409:
+          description: No pending offer
+
+  /student/report:
+    post:
+      summary: Trigger CSV report generation (Async)
+      tags: [Student]
+      security:
+        - bearerAuth: []
+      responses:
+        202:
+          description: Export job queued
+
+  /student/report/status/{id}:
+    get:
+      summary: Check the status of the current student's CSV export
+      tags: [Student]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        200:
+          description: Export status
+        404:
+          description: Export not found or not owned by this student
+
+  /student/report/{id}:
+    get:
+      summary: Download a completed CSV export owned by the current student
+      tags: [Student]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        200:
+          description: CSV attachment
+
+  /student/resume:
+    post:
+      summary: Upload or replace the current student's PDF or Word resume
+      tags: [Student]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [resume]
+              properties:
+                resume: { type: string, format: binary }
+      responses:
+        200:
+          description: Resume uploaded
 
   # Company Endpoints
   /company/register:
@@ -337,37 +732,129 @@ paths:
                 title: { type: string }
                 desc: { type: string }
                 pref: { type: string }
+                drive_date: { type: string, format: date }
+                deadline: { type: string, format: date-time }
                 min_cgpa: { type: number }
-                deadline: { type: string, format: date }
                 ctc: { type: number }
       responses:
         200:
           description: Created
 
   /company/drive/applicant/update:
-    get:
-      summary: Update status of an applicant (Shortlist, Schedule, Select, Reject)
+    post:
+      summary: Update status of an applicant
       tags: [Company]
-      parameters:
-        - name: did
-          in: query
-          required: true
-          schema: { type: string }
-        - name: sid
-          in: query
-          required: true
-          schema: { type: string }
-        - name: status
-          in: query
-          required: true
-          schema: { type: string, enum: [shortlisted, selected, rejected, scheduled] }
-        - name: time
-          in: query
-          required: false
-          description: ISO format time for interviews
-          schema: { type: string }
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [did, sid, status]
+              properties:
+                did: { type: string }
+                sid: { type: string }
+                status: { type: string, enum: [shortlisted, selected, offered, rejected, scheduled] }
+                time: { type: string, format: date-time }
       responses:
         200:
           description: Updated
+
+  /company/drive/applicant:
+    get:
+      summary: List applicants for an owned drive
+      tags: [Company]
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: did, in: query, required: true, schema: { type: string } }
+      responses:
+        200: { description: Applicant list }
+        404: { description: Drive not found for this company }
+
+  /company/drives/{drive_id}:
+    patch:
+      summary: Edit a drive awaiting review
+      tags: [Company]
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: drive_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                desc: { type: string }
+                pref: { type: string }
+                min_cgpa: { type: number, minimum: 4, maximum: 10 }
+                ctc: { type: number, exclusiveMinimum: 0 }
+                eligible_branches: { type: string }
+                eligible_years: { type: string }
+                drive_date: { type: string, format: date }
+                deadline: { type: string, format: date-time }
+      responses:
+        200: { description: Drive updated and resubmitted }
+        403: { description: Company account is not active }
+        404: { description: Drive not found }
+        409: { description: Drive is not awaiting review }
+    parameters:
+      - { name: drive_id, in: path, required: true, schema: { type: string } }
+
+  /company/drives/{drive_id}/close:
+    post:
+      summary: Close applications for an owned open drive
+      tags: [Company]
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: drive_id, in: path, required: true, schema: { type: string } }
+      responses:
+        200: { description: Drive closed }
+        404: { description: Drive not found }
+        409: { description: Drive is not open }
+
+  /company/drives/{drive_id}/applicants/export:
+    get:
+      summary: Download applicants as a CSV for an owned drive
+      tags: [Company]
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: drive_id, in: path, required: true, schema: { type: string } }
+      responses:
+        200:
+          description: CSV download
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        404: { description: Drive not found }
+
+  /company/drives/{drive_id}/applicants/bulk:
+    post:
+      summary: Shortlist or reject up to 100 applicants together
+      tags: [Company]
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: drive_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [student_ids, status]
+              properties:
+                student_ids: { type: array, minItems: 1, maxItems: 100, items: { type: string } }
+                status: { type: string, enum: [shortlisted, rejected] }
+      responses:
+        200: { description: Applicants updated }
+        400: { description: Invalid selection or status }
+        404: { description: Drive or applicant not found }
+        409: { description: One or more application states cannot transition }

@@ -5,9 +5,9 @@ from werkzeug.security import generate_password_hash
 def company_count():
     return Company.query.count()
 
-def all_companies():
+def all_companies(records=None):
     data = []
-    for comp in Company.query.all():
+    for comp in records if records is not None else Company.query.all():
         data.append({
             "id" : comp.id,
             "name" : comp.name,
@@ -19,13 +19,13 @@ def all_companies():
     return data
 
 def active_company(cid):
-    comp = Company.query.get(cid)
-    if comp.status == "approved":
+    comp = db.session.get(Company, cid)
+    if comp and comp.status == "approved":
         return True
     return False
 
 def getCompany(id):
-    comp = Company.query.get(id)
+    comp = db.session.get(Company, id)
     if not comp :
         return comp
     return {
@@ -39,13 +39,12 @@ def getCompany(id):
 
 def new_company(id, email, password, name, website, poc):
     db.session.add(User(id = id, email = email, password = generate_password_hash(password), role = "company"))
-    try: 
+    db.session.add(Company(id = id, name = name, website = website, poc = poc))
+    try:
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        raise Exception("e")
-    db.session.add(Company(id = id, name = name, website = website, poc = poc))
-    db.session.commit()
+        raise Exception("Company registration failed") from e
     return id
 
 def edit_company(id, email=None, password = None, name=None, website=None, poc=None):
@@ -53,52 +52,47 @@ def edit_company(id, email=None, password = None, name=None, website=None, poc=N
         return {
             "Not Allowed"
         }, 403
-    comp = Company.query.get(id)
+    comp = db.session.get(Company, id)
     if not comp:
         raise Exception("Company Not Found")
-    
-    data = {
-        'email' : email, 
-        'password' : password, 
-        'name' : name, 
-        'website' : website, 
-        'poc' : poc
-    }    
-    for prop in data.keys():
-        if data[prop] != None:
-            if prop == 'password':
-                comp.user.password = generate_password_hash(data[prop])  ## Hash Passwords
-            if prop == 'email':
-                comp.user.email = data[prop]
-            setattr(comp, prop, data[prop])
-    try: 
+    if email and email != comp.user.email and User.query.filter_by(email=email).first():
+        raise ValueError("Email already in use")
+    for prop, value in {'name': name, 'website': website, 'poc': poc}.items():
+        if value is not None:
+            setattr(comp, prop, value)
+    if email:
+        comp.user.email = email
+    if password:
+        comp.user.password = generate_password_hash(password)
+    try:
         db.session.commit()
-        print(data)
-        print("Done")
-        print(getCompany(id))
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        raise Exception("e")
+        raise
     
 
 def company_status(id, status = 'approved'):
-    comp = Company.query.get(id)
-    try : 
+    comp = db.session.get(Company, id)
+    if not comp:
+        raise ValueError("Company not found")
+    if status not in {"approved", "rejected", "flagged", "unapproved"}:
+        raise ValueError("Invalid company status")
+    try:
         comp.status = status
         if status == 'flagged':
             for drive in comp.drives:
                 driveStatus(drive.id, 'cascade_flagged')
         db.session.commit()
-    except Exception as e:
-        db.session.commit()
-        raise Exception(e)
+    except Exception:
+        db.session.rollback()
+        raise
 
 def company_drives(id):
     if not active_company(id):
         return {
             "Not Allowed"
         }, 403
-    comp = Company.query.get(id)
+    comp = db.session.get(Company, id)
     if not comp :
         return None
     
@@ -108,14 +102,20 @@ def company_drives(id):
             'id' : drive.id,
             'title' : drive.title,
             'desc' : drive.desc,
+            'preference': drive.preference,
+            'min_cgpa': drive.min_cgpa,
+            'drive_date': drive.drive_date,
             'deadline' : drive.deadline,
             'ctc' : drive.ctc,
-            'status' : drive.status            
+            'status' : drive.status,
+            'applicant_count': len(drive.applicants),
+            'eligible_branches': drive.eligible_branches or 'All',
+            'eligible_years': drive.eligible_years or 'All',
         })
     return data
 
 def company_data(cid):
-    comp = Company.query.get(cid)
+    comp = db.session.get(Company, cid)
     drives = comp.drives
     applicants = 0
     for drive in drives:

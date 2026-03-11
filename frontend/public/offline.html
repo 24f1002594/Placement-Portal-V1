@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#315bea" />
+    <title>Offline · Placement Portal</title>
+    <style>
+      body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f6f8fb;color:#17243a;font:16px/1.6 system-ui,sans-serif}
+      main{max-width:520px;padding:32px;border:1px solid #dfe6f0;border-radius:20px;background:#fff;text-align:center}
+      h1{font-size:1.5rem}p{color:#58677e}button{border:0;border-radius:999px;background:#315bea;color:#fff;font:inherit;font-weight:700;padding:11px 20px;cursor:pointer}
+      :focus-visible{outline:3px solid #e5a340;outline-offset:3px}
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>You’re offline</h1>
+      <p>The Placement Portal needs a network connection to load account data and submit applications. Reconnect and try again.</p>
+      <button type="button" onclick="location.reload()">Try again</button>
+    </main>
+  </body>
+</html>

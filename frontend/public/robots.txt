@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /student/
+Disallow: /company/
+Disallow: /notifications
+Disallow: /settings
+Disallow: /analytics/admin
+Disallow: /analytics/company
+Disallow: /analytics/student
