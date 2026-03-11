@@ -122,7 +122,7 @@ def company_data(cid):
         applicants += len(drive.applicants)
     avg = 0
     if len(drives) != 0:
-        avg = applicants / len(drives)
+        avg = round(applicants / len(drives), 2)
     return {
         "drive" : len(drives),
         "avg_applicants" : avg

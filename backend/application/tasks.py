@@ -60,7 +60,7 @@ def csv_report(id):
         writer = csv.DictWriter(f, fieldnames=keys)
         writer.writeheader()
         writer.writerows(rows)
-    logger.log(f"Generated CSV Report {filename} for User : {id}")
+    logger.info(f"Generated CSV Report {filename} for User : {id}")
     return filename
 
 

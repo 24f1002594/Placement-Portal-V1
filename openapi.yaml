@@ -1,0 +1,373 @@
+openapi: 3.0.3
+info:
+  title: Placement Portal API
+  description: API documentation for the Modern Application Development II Placement Portal.
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1:5000
+    description: Local Development Server
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [admin, student, company] }
+
+    Student:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        degree: { type: string }
+        resume: { type: string, description: "Markdown formatted resume" }
+        cgpa: { type: number, format: float }
+        gender: { type: boolean, description: "True for Male, False for Female" }
+        status: { type: boolean, description: "True if flagged" }
+
+    Company:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        website: { type: string, format: uri }
+        poc: { type: string, description: "Point of Contact" }
+        status: { type: string, enum: [unapproved, approved, flagged] }
+
+    Drive:
+      type: object
+      properties:
+        id: { type: string }
+        company_id: { type: string }
+        title: { type: string }
+        desc: { type: string }
+        preference: { type: string }
+        min_cgpa: { type: number }
+        deadline: { type: string, format: date-time }
+        ctc: { type: number, description: "LPA" }
+        status: { type: string, enum: [unapproved, approved, rejected, expired, cascade_flagged] }
+
+    Application:
+      type: object
+      properties:
+        drive_id: { type: string }
+        student_id: { type: string }
+        status: { type: string, enum: [applied, shortlisted, selected, scheduled, rejected, cascade_flagged] }
+        updated: { type: string, format: date-time }
+        scheduled: { type: string, format: date-time, nullable: true }
+
+paths:
+  /login:
+    post:
+      summary: Authenticate user and return JWT
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token: { type: string }
+        401:
+          description: Unauthorized
+
+  /whoami:
+    get:
+      summary: Get current user profile and role-specific stats
+      tags: [Auth]
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: OK
+
+  # Admin Endpoints
+  /admin/companies:
+    get:
+      summary: List all companies
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: OK
+
+  /admin/approve_company/{id}:
+    get:
+      summary: Approve a company registration
+      tags: [Admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: OK
+
+  /admin/block_company/{id}:
+    get:
+      summary: Block/Flag a company
+      tags: [Admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: OK
+
+  /admin/drives:
+    get:
+      summary: List all placement drives
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: OK
+
+  /admin/verify_drive/{id}:
+    get:
+      summary: Verify/Approve or Reject a drive
+      tags: [Admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: status
+          in: query
+          required: true
+          schema: { type: string, enum: [approved, rejected] }
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: OK
+
+  /admin/students:
+    get:
+      summary: List all students
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: OK
+
+  /admin/flag_student/{id}:
+    get:
+      summary: Flag or unflag a student
+      tags: [Admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: flag
+          in: query
+          required: false
+          description: "Empty for false, any value for true"
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: OK
+
+  /admin/applications:
+    get:
+      summary: List all applications (Cached)
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: OK
+
+  # Student Endpoints
+  /student/register:
+    post:
+      summary: Register a new student
+      tags: [Student]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                email: { type: string }
+                password: { type: string }
+                degree: { type: string }
+                resume: { type: string }
+                cgpa: { type: number }
+                gender: { type: boolean }
+      responses:
+        200:
+          description: Created
+
+  /student/update:
+    post:
+      summary: Update student profile
+      tags: [Student]
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                email: { type: string }
+                password: { type: string }
+                degree: { type: string }
+                resume: { type: string }
+                cgpa: { type: number }
+                gender: { type: boolean }
+      responses:
+        200:
+          description: OK
+
+  /student/drives:
+    get:
+      summary: List all active and approved drives for students
+      tags: [Student]
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: OK
+
+  /student/drive/apply:
+    get:
+      summary: Apply for a specific drive
+      tags: [Student]
+      parameters:
+        - name: did
+          in: query
+          required: true
+          description: Drive ID
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Success
+
+  /student/applications:
+    get:
+      summary: Get student's application history
+      tags: [Student]
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: OK
+
+  /student/report:
+    get:
+      summary: Trigger CSV report generation (Async)
+      tags: [Student]
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Task ID returned
+
+  # Company Endpoints
+  /company/register:
+    post:
+      summary: Register a new company
+      tags: [Company]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                email: { type: string }
+                password: { type: string }
+                website: { type: string }
+                poc: { type: string }
+      responses:
+        200:
+          description: Created
+
+  /company/new_drive:
+    post:
+      summary: Create a new placement drive
+      tags: [Company]
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                desc: { type: string }
+                pref: { type: string }
+                min_cgpa: { type: number }
+                deadline: { type: string, format: date }
+                ctc: { type: number }
+      responses:
+        200:
+          description: Created
+
+  /company/drive/applicant/update:
+    get:
+      summary: Update status of an applicant (Shortlist, Schedule, Select, Reject)
+      tags: [Company]
+      parameters:
+        - name: did
+          in: query
+          required: true
+          schema: { type: string }
+        - name: sid
+          in: query
+          required: true
+          schema: { type: string }
+        - name: status
+          in: query
+          required: true
+          schema: { type: string, enum: [shortlisted, selected, rejected, scheduled] }
+        - name: time
+          in: query
+          required: false
+          description: ISO format time for interviews
+          schema: { type: string }
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Updated

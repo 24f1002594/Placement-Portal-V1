@@ -12,21 +12,16 @@ def id():
 
 
 def seed_database():
-    # Clear existing data (order matters because of FK constraints)
-    db.session.query(Application).delete()
-    db.session.query(Drive).delete()
-    db.session.query(Student).delete()
-    db.session.query(Company).delete()
-    db.session.query(User).delete()
-    db.session.commit()
-
+    db.drop_all()
+    db.create_all()
     now = datetime.now(timezone.utc)
 
     # ----------------------
     # 1️⃣ Admin User
     # ----------------------
     admin = User(
-        id=str(uuid.uuid4()),
+        # id=str(uuid.uuid4()),
+        id = "ADMN"+str(id()),
         email="admin@portal.com",
         password=generate_password_hash("admin123"),
         role="admin"

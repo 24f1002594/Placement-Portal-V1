@@ -35,11 +35,11 @@ celery.autodiscover_tasks()
 @celery.on_after_finalize.connect
 def setup_periodic_tasks(sender, **kwargs):
     sender.add_periodic_task(
-        crontab(),
+        crontab(), #minute=0, hour=0
         deadline.s()
     )
     sender.add_periodic_task(
-        crontab(),
+        crontab(), #0, 0, day_of_month='1'
         admin_report.s()
     )
 
@@ -49,11 +49,5 @@ from application.routes import *
 
 
 if __name__ == "__main__":
-    # db.drop_all()
-    # db.create_all()
-    # seed_database()
-    # db.session.add(User(id = "ADM0001", email = 'admin@plcmt.com' , password = "admin", role = "admin"))
-    # db.session.commit()
-
     app.run()
 
